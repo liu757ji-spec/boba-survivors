@@ -128,7 +128,7 @@
     <div class="sub">Defend the tea shop from the sour candy horde — survive 4:00, slay the Sour King!</div>
     <button class="bigbtn" id="playBtn">▶ PLAY</button>
     <div class="howto">
-      <span>🕹️ Move: WASD / drag</span><span>⚔️ Weapons fire themselves</span>
+      <span>🕹️ Move: WASD / drag to steer</span><span>⚔️ Weapons fire themselves</span>
       <span>💎 Grab gems, draft skills</span><span>👑 Boss at 4:00</span>
     </div>
     <div class="stats" id="menuStats"></div>
@@ -162,7 +162,7 @@
   <div id="banner"></div>
   <div id="toast"></div>
 </div>
-<footer>Boba Survivors · a Ji Builds game · WASD / arrows / drag to move · 1/2/3 to pick a skill</footer>
+<footer>Boba Survivors · a Ji Builds game · WASD / arrows / drag to steer · 1/2/3 to pick a skill</footer>
 
 <script>
 "use strict";
@@ -969,19 +969,21 @@ window.addEventListener("keydown",e=>{ const k=e.key.toLowerCase(); keys[k]=true
   else if((k==="p"||k==="escape")&&state==="paused")resumeGame();
   if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k))e.preventDefault(); });
 window.addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;});
-/* Following floating joystick (screen px): base appears where the thumb
-   lands, slides along past the rim so control is never lost.
-   Small ring (base r36/knob r16), deadzone 6px, full speed at 38px. */
-const JOY_BASE_R=36,JOY_KNOB_R=16,JOY_FULL=38,JOY_DEAD=6;
+/* Direction-only floating joystick (Vampire Survivors / Survivor.io style):
+   base appears where the thumb lands and stays FIXED there (never slides,
+   so no dragging sensation); knob is clamped to the ring. Past a small
+   8px deadzone the stick gives DIRECTION ONLY — character moves at
+   constant full speed regardless of drag distance, instant start/stop
+   and instant direction change. Steering, not dragging. */
+const JOY_BASE_R=36,JOY_KNOB_R=16,JOY_DEAD=8;
 let joy=null;
 function joyUpdate(cx,cy){
-  let dx=cx-joy.baseX, dy=cy-joy.baseY, d=Math.hypot(dx,dy);
-  if(d>JOY_FULL){ joy.baseX=cx-dx/d*JOY_FULL; joy.baseY=cy-dy/d*JOY_FULL;
-    dx=cx-joy.baseX; dy=cy-joy.baseY; d=JOY_FULL; }
-  joy.knobX=cx; joy.knobY=cy;
+  const dx=cx-joy.baseX, dy=cy-joy.baseY, d=Math.hypot(dx,dy);
+  const kd=Math.min(d,JOY_BASE_R);
+  joy.knobX=joy.baseX+(d>0?dx/d*kd:0);
+  joy.knobY=joy.baseY+(d>0?dy/d*kd:0);
   if(d<=JOY_DEAD)dragVec={x:0,y:0};
-  else{ const mag=Math.min(1,(d-JOY_DEAD)/(JOY_FULL-JOY_DEAD));
-    dragVec={x:dx/d*mag,y:dy/d*mag}; }
+  else dragVec={x:dx/d,y:dy/d}; // unit vector: constant full speed
 }
 cv.addEventListener("pointerdown",e=>{
   if(joy)return; // single thumb only
@@ -1038,7 +1040,7 @@ window.__game={
   get view(){return{w:viewW,h:viewH,k:K,dpr:DPR};},
   get joy(){return joy?{baseX:joy.baseX,baseY:joy.baseY,knobX:joy.knobX,knobY:joy.knobY}:null;},
   get dragVec(){return dragVec;},
-  get joyCfg(){return{baseR:JOY_BASE_R,knobR:JOY_KNOB_R,full:JOY_FULL,dead:JOY_DEAD};},
+  get joyCfg(){return{baseR:JOY_BASE_R,knobR:JOY_KNOB_R,dead:JOY_DEAD,mode:'direction-only'};},
   get speed(){return P?P.speed:0;},
   get sprites(){return spriteCache.size;}, get quality(){return quality;},
   get frameEMA(){return frameEMA;}, get floats(){return floats.length;},

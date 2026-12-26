@@ -402,14 +402,13 @@ function update(dt){
   let mx=0,my=0;
   if(keys.a||keys.arrowleft)mx-=1; if(keys.d||keys.arrowright)mx+=1;
   if(keys.w||keys.arrowup)my-=1; if(keys.s||keys.arrowdown)my+=1;
-  if(dragVec&&(Math.abs(dragVec.x)>0.08||Math.abs(dragVec.y)>0.08)){mx=dragVec.x;my=dragVec.y;}
+  if(dragVec&&(dragVec.x||dragVec.y)){mx=dragVec.x;my=dragVec.y;} // instant, no smoothing
   const ml=Math.hypot(mx,my);
   if(ml>0.01){mx/=Math.max(1,ml);my/=Math.max(1,ml);
     P.x+=mx*P.speed*dt; P.y+=my*P.speed*dt;}
   P.x+=P.kx*dt; P.y+=P.ky*dt; // unbounded world, camera follows
   P.kx*=Math.pow(0.001,dt); P.ky*=Math.pow(0.001,dt);
-  const camLerp=1-Math.exp(-22*dt); // smooth follow, <10px trail at full speed
-  cam.x+=(P.x-cam.x)*camLerp; cam.y+=(P.y-cam.y)*camLerp;
+  cam.x=P.x; cam.y=P.y; // camera locked to player: zero follow lag (shake is separate)
   P.invuln=Math.max(0,P.invuln-dt);
   fireWeapons(dt);
   // bombs
@@ -669,12 +668,12 @@ function draw(){
 function drawJoystick(){
   if(!ctx||!joy)return;
   ctx.setTransform(DPR,0,0,DPR,0,0);
-  ctx.beginPath();ctx.arc(joy.baseX,joy.baseY,55,0,7);
-  ctx.fillStyle="#ffffff14";ctx.fill();
-  ctx.strokeStyle="#ffffff88";ctx.lineWidth=2.5;ctx.stroke();
-  ctx.beginPath();ctx.arc(joy.knobX,joy.knobY,26,0,7);
-  ctx.fillStyle="#ffffff55";ctx.fill();
-  ctx.strokeStyle="#ffffffcc";ctx.stroke();
+  ctx.beginPath();ctx.arc(joy.baseX,joy.baseY,JOY_BASE_R,0,7);
+  ctx.fillStyle="rgba(255,255,255,0.10)";ctx.fill();
+  ctx.strokeStyle="rgba(255,255,255,0.35)";ctx.lineWidth=1.5;ctx.stroke();
+  ctx.beginPath();ctx.arc(joy.knobX,joy.knobY,JOY_KNOB_R,0,7);
+  ctx.fillStyle="rgba(255,255,255,0.30)";ctx.fill();
+  ctx.strokeStyle="rgba(255,255,255,0.55)";ctx.lineWidth=1.5;ctx.stroke();
 }
 
 /* ---------- input ---------- */
@@ -686,15 +685,16 @@ window.addEventListener("keydown",e=>{ const k=e.key.toLowerCase(); keys[k]=true
 window.addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;});
 /* Following floating joystick (screen px): base appears where the thumb
    lands, slides along past the rim so control is never lost.
-   Deadzone 10px, full speed at 55px, proportional in between. */
+   Small ring (base r36/knob r16), deadzone 6px, full speed at 38px. */
+const JOY_BASE_R=36,JOY_KNOB_R=16,JOY_FULL=38,JOY_DEAD=6;
 let joy=null;
 function joyUpdate(cx,cy){
   let dx=cx-joy.baseX, dy=cy-joy.baseY, d=Math.hypot(dx,dy);
-  if(d>55){ joy.baseX=cx-dx/d*55; joy.baseY=cy-dy/d*55;
-    dx=cx-joy.baseX; dy=cy-joy.baseY; d=55; }
+  if(d>JOY_FULL){ joy.baseX=cx-dx/d*JOY_FULL; joy.baseY=cy-dy/d*JOY_FULL;
+    dx=cx-joy.baseX; dy=cy-joy.baseY; d=JOY_FULL; }
   joy.knobX=cx; joy.knobY=cy;
-  if(d<=10)dragVec={x:0,y:0};
-  else{ const mag=Math.min(1,(d-10)/45);
+  if(d<=JOY_DEAD)dragVec={x:0,y:0};
+  else{ const mag=Math.min(1,(d-JOY_DEAD)/(JOY_FULL-JOY_DEAD));
     dragVec={x:dx/d*mag,y:dy/d*mag}; }
 }
 cv.addEventListener("pointerdown",e=>{
@@ -705,7 +705,10 @@ cv.addEventListener("pointerdown",e=>{
   e.preventDefault(); });
 cv.addEventListener("pointermove",e=>{
   if(!joy||e.pointerId!==joy.id)return;
-  joyUpdate(e.clientX,e.clientY); e.preventDefault(); });
+  let cx=e.clientX,cy=e.clientY;
+  if(e.getCoalescedEvents){ const evs=e.getCoalescedEvents();
+    if(evs&&evs.length){ const last=evs[evs.length-1]; cx=last.clientX; cy=last.clientY; } }
+  joyUpdate(cx,cy); e.preventDefault(); });
 function endDrag(e){ if(e&&joy&&e.pointerId!==undefined&&e.pointerId!==joy.id)return;
   joy=null; dragVec=null; dragStart=null; }
 cv.addEventListener("pointerup",endDrag);
@@ -744,6 +747,8 @@ window.__game={
   get view(){return{w:viewW,h:viewH,k:K,dpr:DPR};},
   get joy(){return joy?{baseX:joy.baseX,baseY:joy.baseY,knobX:joy.knobX,knobY:joy.knobY}:null;},
   get dragVec(){return dragVec;},
+  get joyCfg(){return{baseR:JOY_BASE_R,knobR:JOY_KNOB_R,full:JOY_FULL,dead:JOY_DEAD};},
+  get speed(){return P?P.speed:0;},
   setDrag(x,y){dragVec=(x||y)?{x,y}:null;},
   resize, spawn:(t)=>spawnEnemy(t||"chaser"),
   spawnElite:()=>spawnEnemy("tank",true), spawnBoss:()=>{bossSpawned=true;return spawnEnemy("tank",false,true);},

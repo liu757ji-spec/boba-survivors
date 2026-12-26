@@ -24,6 +24,15 @@
   #hplabel{position:absolute;inset:0;text-align:center;font-size:11px;line-height:14px;text-shadow:0 1px 2px #000}
   .hbtn{pointer-events:auto;background:#000a;color:#fff;border:2px solid #fff4;border-radius:10px;
     padding:8px 12px;font-size:16px;cursor:pointer;font-family:inherit;min-width:44px;min-height:40px}
+  #weaponbar{display:flex;gap:5px;margin-top:6px;pointer-events:none}
+  .wchip{position:relative;width:40px;height:40px;border-radius:11px;background:#000a;
+    border:2px solid #fff3;overflow:hidden;text-align:center}
+  .wchip .wic{font-size:20px;line-height:30px;position:relative;z-index:2;
+    text-shadow:0 1px 3px #000}
+  .wchip .wpips{position:absolute;left:0;right:0;bottom:1px;font-size:7px;
+    letter-spacing:1px;color:#69db7c;z-index:2;line-height:8px}
+  .wchip .wcd{position:absolute;left:0;right:0;bottom:0;background:#ffd43b55;z-index:1}
+  .wchip.fire{border-color:#ffd43b;box-shadow:0 0 10px #ffd43baa}
   #combo{position:fixed;top:calc(74px + env(safe-area-inset-top));right:12px;font-weight:900;color:#ffd43b;font-size:20px;
     text-shadow:0 2px 4px #000;pointer-events:none;z-index:5}
   #bossbar{position:fixed;top:calc(66px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(70%,560px);display:none;z-index:5;pointer-events:none}
@@ -119,6 +128,7 @@
       <button class="hbtn" id="muteBtn" title="Sound">🔊</button>
       <button class="hbtn" id="pauseBtn" title="Pause">⏸️</button>
     </div>
+    <div id="weaponbar" title="Weapons fire automatically"></div>
   </div>
   <div id="combo"></div>
   <div id="bossbar"><div class="name">👑 SOUR KING</div><div id="bosstrack"><div id="bossfill"></div></div></div>
@@ -128,7 +138,7 @@
     <div class="sub">Defend the tea shop from the sour candy horde — survive 4:00, slay the Sour King!</div>
     <button class="bigbtn" id="playBtn">▶ PLAY</button>
     <div class="howto">
-      <span>🕹️ Move: WASD / drag to steer</span><span>⚔️ Weapons fire themselves</span>
+      <span>🕹️ Move: WASD / drag to steer</span><span>⚔️ All weapons fire AUTOMATICALLY — you just steer!</span>
       <span>💎 Grab gems, draft skills</span><span>👑 Boss at 4:00</span>
     </div>
     <div class="stats" id="menuStats"></div>
@@ -139,7 +149,7 @@
 
   <div class="screen" id="draftScreen">
     <h2>⬆️ Level Up!</h2>
-    <div class="sub">Choose a skill</div>
+    <div class="sub">Choose a skill — weapons fire automatically, no buttons needed!</div>
     <div id="cards"></div>
   </div>
 
@@ -241,7 +251,7 @@ function drawFloatSprite(f){
 function warmSprites(){
   const jobs=[["🧋",50],["🍬",36],["🍋",28],["🦠",58],["👾",40],["🍇",40],
     ["🍬",68],["🦠",112],["👑",148],["🔹",16],["💎",24],["🟤",16],["🟤",28],
-    ["🪃",28],["🟣",20],["🏮",32],["🪴",32],["🍵",32],["🪑",32],["⭐",20],["👑",20]];
+    ["🪃",28],["🟣",20],["🏮",32],["🪴",32],["🍵",32],["🪑",32],["⭐",20],["👑",20],["💣",40],["💣",52]];
   for(const j of jobs)iconSprite(j[0],j[1]);
 }
 /* object pools + in-place compaction (no per-frame array churn) */
@@ -402,13 +412,13 @@ document.addEventListener("click",e=>{
 
 /* ---------- skills ---------- */
 const SKILLS=[
- {id:"straw",icon:"🥤",name:"Straw Shots",kind:"weapon",desc:l=>`Fire ${l} pearl shot${l>1?"s":""} at the nearest sour. +damage per level.`},
- {id:"orbit",icon:"🌀",name:"Orbiting Pearls",kind:"weapon",desc:l=>`${l+1} pearls circle you, smacking anything they touch.`},
- {id:"aura",icon:"🍵",name:"Matcha Aura",kind:"weapon",desc:l=>`A steaming ring burns nearby sours. Bigger & hotter per level.`},
- {id:"boba",icon:"💣",name:"Popping Boba",kind:"weapon",desc:l=>`Lob exploding boba into the crowd. +${l} blast${l>1?"s":""}.`},
- {id:"zap",icon:"⚡",name:"Lightning Tea",kind:"weapon",desc:l=>`Lightning chains through ${2+l} sours.`},
- {id:"frost",icon:"🧊",name:"Frost Jelly",kind:"weapon",desc:l=>`Periodic frost nova damages and slows sours around you.`},
- {id:"lid",icon:"🪃",name:"Boomerang Lid",kind:"weapon",desc:l=>`${l} piercing lid${l>1?"s":""} fly out and come back.`},
+ {id:"straw",icon:"🥤",name:"Straw Shots",kind:"weapon",desc:l=>`AUTO: fires ${l} pearl shot${l>1?"s":""} at the nearest sour. +damage per level.`},
+ {id:"orbit",icon:"🌀",name:"Orbiting Pearls",kind:"weapon",desc:l=>`AUTO: ${l+1} pearls circle you, smacking anything they touch.`},
+ {id:"aura",icon:"🍵",name:"Matcha Aura",kind:"weapon",desc:l=>`AUTO: a steaming ring burns nearby sours. Bigger & hotter per level.`},
+ {id:"boba",icon:"💣",name:"Popping Boba",kind:"weapon",desc:l=>`AUTO: lobs ${l} exploding boba at the densest crowd on screen every ~${(2.2-l*0.2).toFixed(1)}s.`},
+ {id:"zap",icon:"⚡",name:"Lightning Tea",kind:"weapon",desc:l=>`AUTO: lightning chains through ${2+l} sours.`},
+ {id:"frost",icon:"🧊",name:"Frost Jelly",kind:"weapon",desc:l=>`AUTO: periodic frost nova damages and slows sours around you.`},
+ {id:"lid",icon:"🪃",name:"Boomerang Lid",kind:"weapon",desc:l=>`AUTO: ${l} piercing lid${l>1?"s":""} fly out and come back.`},
  {id:"pdmg",icon:"⚔️",name:"Power Sip",kind:"stat",desc:()=>"+12% all damage."},
  {id:"pspd",icon:"👟",name:"Sugar Rush",kind:"stat",desc:()=>"+8% move speed."},
  {id:"php",icon:"❤️",name:"Bigger Cup",kind:"stat",desc:()=>"+25 max HP and heal 40."},
@@ -421,6 +431,7 @@ let state="menu"; // menu | playing | draft | paused | over | win
 let P=null, enemies=[], projs=[], eprojs=[], gems=[], parts=[], floats=[], booms=[];
 let time=0,kills=0,runCoins=0,combo=0,comboT=0,shake=0,hitStop=0,spawnT=0,eliteT=45,bossSpawned=false,boss=null;
 let revivesLeft=0,pendingLevels=0,draftChoices=[],runOver=false;
+let totalDamage=0;
 let rings=[],flashA=0,flashColor="#ffffff",darkA=0,heartT=0,bannerCombo=0;
 function addRing(x,y,r0,vr,t,color,width){
   if(rings.length>40)rings.shift();
@@ -446,7 +457,7 @@ function newPlayer(){ return{x:0,y:0,r:24,face:"🧋",
   speed:215*(1+0.04*metaLvl("spd")),magnet:80*(1+0.25*metaLvl("mag")),
   dmgMul:1+0.08*metaLvl("dmg"),xpMul:1+0.10*metaLvl("xp"),
   level:1,xp:0,xpNeed:10,invuln:0,kx:0,ky:0,orbitA:0,
-  weapons:{straw:1},timers:{}}; }
+  weapons:{straw:1},timers:{},cdMax:{},flash:{}}; }
 function skillLvl(id){ if(!P)return 0;
   const s=SKILLS.find(x=>x.id===id);
   return s&&s.kind==="weapon"?(P.weapons[id]||0):(P.stats&&P.stats[id]||0); }
@@ -454,7 +465,7 @@ function skillLvl(id){ if(!P)return 0;
 function startGame(){
   P=newPlayer(); P.stats={}; cam.x=P.x; cam.y=P.y; endDrag();
   enemies=[];projs=[];eprojs=[];gems=[];parts=[];floats=[];booms=[];
-  time=0;kills=0;runCoins=0;combo=0;comboT=0;shake=0;hitStop=0;spawnT=0.4;eliteT=45;
+  time=0;kills=0;runCoins=0;totalDamage=0;combo=0;comboT=0;shake=0;hitStop=0;spawnT=0.4;eliteT=45;
   bossSpawned=false;boss=null;pendingLevels=0;runOver=false;spawnQueue.length=0;
   revivesLeft=1+metaLvl("rev");
   rings=[];flashA=0;darkA=0;heartT=0;bannerCombo=0;
@@ -520,7 +531,7 @@ function burst(x,y,color,n,spd){ n=Math.max(1,Math.round(n*quality));
   p.x=x;p.y=y;p.vx=Math.cos(a)*s;p.vy=Math.sin(a)*s;p.t=rnd(0.3,0.7);
   p.color=color;p.r=rnd(2,5);p.line=null; parts.push(p); } }
 function hurtEnemy(e,dmg,kx,ky){
-  e.hp-=dmg; e.flash=0.09; sHit();
+  totalDamage+=dmg; e.hp-=dmg; e.flash=0.09; sHit();
   if(parts.length<420)burst(e.x,e.y,"#ffe8cc",quality>0.8?3:2,150);
   if(kx){e.x+=kx;e.y+=ky;}
   addFloat(e.x+rnd(-8,8),e.y-e.r-4,Math.round(dmg),dmg>=40?"#ffd43b":"#ffffff",dmg>=40?19:14);
@@ -565,53 +576,86 @@ function hurtPlayer(dmg,sx,sy){
 }
 
 /* ---------- weapons ---------- */
+function viewHalf(){ return {hw:viewW/(2*K), hh:viewH/(2*K)}; }
+function inView(x,y,margin){ const v=viewHalf(),m=margin||0;
+  return Math.abs(x-P.x)<=v.hw+m && Math.abs(y-P.y)<=v.hh+m; }
+function nearestInView(margin){ let best=null,bd=1e18;
+  for(const e of enemies){ if(e.dead||!inView(e.x,e.y,margin))continue;
+    const d=dist2(P.x,P.y,e.x,e.y); if(d<bd){bd=d;best=e;} } return best; }
+/* densest on-screen cluster centre for Popping Boba; exclude = prior blast centres */
+function densestCluster(radius,exclude){
+  let best=null,bestScore=-1;
+  for(const e of enemies){ if(e.dead||!inView(e.x,e.y,-10))continue;
+    if(exclude&&exclude.some(c=>dist2(c.x,c.y,e.x,e.y)<(radius*0.9)**2))continue;
+    let score=0;
+    for(const o of enemies){ if(!o.dead&&dist2(e.x,e.y,o.x,o.y)<radius*radius)score++; }
+    score-=Math.hypot(e.x-P.x,e.y-P.y)/900; // slight preference for nearer clusters
+    if(score>bestScore){bestScore=score;best=e;} }
+  return best; }
 function makeProj(o){ const p=projPool.pop()||{};
   p.hitSet=null;p.boomerang=false;p.pierce=0;p.icon="🟤";
   Object.assign(p,o); return p; }
 function fireWeapons(dt){
   const w=P.weapons,T=P.timers;
-  const ready=(id,cd)=>{T[id]=(T[id]||0)-dt; if(T[id]<=0){T[id]=cd;return true;} return false;};
-  if(w.straw&&ready("straw",Math.max(0.32,0.62-w.straw*0.05))){
-    const tgt=nearestEnemy(P.x,P.y,560);
-    if(tgt){ sShoot(); const base=Math.atan2(tgt.y-P.y,tgt.x-P.x);
+  // cooldown gate: only consumes when it actually fires (target in view)
+  const gate=(id,cd)=>{ T[id]=(T[id]||0)-dt; P.cdMax[id]=cd;
+    return T[id]<=0; };
+  const fired=id=>{ T[id]=P.cdMax[id]; P.flash[id]=0.22; };
+  if(w.straw&&gate("straw",Math.max(0.32,0.62-w.straw*0.05))){
+    const tgt=nearestInView(30);
+    if(tgt){ fired("straw"); sShoot(); const base=Math.atan2(tgt.y-P.y,tgt.x-P.x);
       P.muzzleT=0.07; P.muzzleA=base;
       for(let i=0;i<w.straw;i++){ const a=base+(i-(w.straw-1)/2)*0.14;
         if(projs.length<400)projs.push(makeProj({x:P.x,y:P.y,vx:Math.cos(a)*520,vy:Math.sin(a)*520,
           r:7,dmg:(13+w.straw*5)*P.dmgMul,t:1.1,icon:"🟤",pierce:0})); } } }
   if(w.orbit){ P.orbitA+=dt*3.4; const n=w.orbit+1,rad=74+w.orbit*5;
+    P.cdMax.orbit=1; P.timers.orbit=(time*0.9)%1;
     for(let i=0;i<n;i++){ const a=P.orbitA+i/n*Math.PI*2,ox=P.x+Math.cos(a)*rad,oy=P.y+Math.sin(a)*rad;
       for(const e of enemies){ if(e.orbitCd<=0&&dist2(ox,oy,e.x,e.y)<(e.r+15)**2){
-        e.orbitCd=0.38; hurtEnemy(e,(11+w.orbit*6)*P.dmgMul,(e.x-P.x)*0.06,(e.y-P.y)*0.06); } } } }
+        e.orbitCd=0.38; P.flash.orbit=0.22;
+        hurtEnemy(e,(11+w.orbit*6)*P.dmgMul,(e.x-P.x)*0.06,(e.y-P.y)*0.06); } } } }
   if(w.aura){ const rad=82+w.aura*16,dps=(9+w.aura*8)*P.dmgMul;
+    P.cdMax.aura=1; P.timers.aura=(time*0.9)%1;
     for(const e of enemies){ if(dist2(P.x,P.y,e.x,e.y)<(rad+e.r)**2){
-      e.hp-=dps*dt; e.flash=Math.max(e.flash,0.03);
+      totalDamage+=dps*dt; e.hp-=dps*dt; e.flash=Math.max(e.flash,0.03);
       if(Math.random()<dt*6)addFloat(e.x,e.y-e.r-4,Math.round(dps/2),"#b2f2bb",12);
       if(e.hp<=0&&!e.dead)killEnemy(e); } } }
-  if(w.boba&&ready("boba",Math.max(1.1,2.2-w.boba*0.2))){
-    for(let i=0;i<w.boba;i++){ const tgt=enemies.length?enemies[Math.floor(Math.random()*enemies.length)]:null;
-      if(tgt)booms.push({x:tgt.x+rnd(-30,30),y:tgt.y+rnd(-30,30),r:64+w.boba*11,
-        dmg:(26+w.boba*15)*P.dmgMul,t:0.55}); } }
-  if(w.zap&&ready("zap",Math.max(0.9,1.7-w.zap*0.15))){
-    let from={x:P.x,y:P.y}; const hit=new Set(); let any=false;
-    for(let i=0;i<2+w.zap;i++){ let best=null,bd=300**2;
-      for(const e of enemies){ if(hit.has(e))continue; const d=dist2(from.x,from.y,e.x,e.y);
-        if(d<bd){bd=d;best=e;} }
-      if(!best)break; hit.add(best); any=true;
-      {const lp=partPool.pop()||{};lp.x=best.x;lp.y=best.y;lp.vx=0;lp.vy=0;lp.t=0.16;lp.color="#ffe066";lp.r=16;lp.line={x1:from.x,y1:from.y};parts.push(lp);}
-      hurtEnemy(best,(17+w.zap*10)*P.dmgMul); from=best; }
-    if(any)sZap(); }
-  if(w.frost&&ready("frost",Math.max(1.8,3.2-w.frost*0.3))){
+  if(w.boba&&gate("boba",Math.max(1.1,2.2-w.boba*0.2))){
+    const blastR=64+w.boba*11, centres=[];
+    for(let i=0;i<w.boba;i++){
+      const tgt=densestCluster(blastR,centres)||densestCluster(blastR,null);
+      if(!tgt)break; // nothing on screen: hold fire, cooldown not wasted
+      centres.push({x:tgt.x,y:tgt.y});
+      booms.push({x:tgt.x,y:tgt.y,sx:P.x,sy:P.y,r:blastR,
+        dmg:(26+w.boba*15)*P.dmgMul,t:0.55,totalT:0.55,bomb:true}); }
+    if(centres.length){ fired("boba"); sShoot();
+      P.muzzleT=0.07; P.muzzleA=Math.atan2(centres[0].y-P.y,centres[0].x-P.x); } }
+  if(w.zap&&gate("zap",Math.max(0.9,1.7-w.zap*0.15))){
+    const first=nearestInView(20);
+    if(first){ fired("zap");
+      let from={x:P.x,y:P.y}; const hit=new Set();
+      for(let i=0;i<2+w.zap;i++){ let best=null,bd=360**2;
+        for(const e of enemies){ if(hit.has(e)||e.dead||!inView(e.x,e.y,50))continue;
+          const d=dist2(from.x,from.y,e.x,e.y);
+          if(d<bd){bd=d;best=e;} }
+        if(!best)break; hit.add(best);
+        {const lp=partPool.pop()||{};lp.x=best.x;lp.y=best.y;lp.vx=0;lp.vy=0;lp.t=0.16;lp.color="#ffe066";lp.r=16;lp.line={x1:from.x,y1:from.y};parts.push(lp);}
+        hurtEnemy(best,(17+w.zap*10)*P.dmgMul); from=best; }
+      sZap(); } }
+  if(w.frost&&gate("frost",Math.max(1.8,3.2-w.frost*0.3))){
+    fired("frost");
     const rad=130+w.frost*24; booms.push({x:P.x,y:P.y,r:rad,dmg:0,t:0.3,frost:true});
     for(const e of enemies){ if(dist2(P.x,P.y,e.x,e.y)<(rad+e.r)**2){
       e.slow=0.45; e.slowT=1.6+w.frost*0.3; hurtEnemy(e,(8+w.frost*6)*P.dmgMul); } }
     sFrost(); addRing(P.x,P.y,16,rad/0.32,0.32,"#a5d8ff",5); }
-  if(w.lid&&ready("lid",Math.max(1.2,2.1-w.lid*0.18))){
-    const tgt=nearestEnemy(P.x,P.y,600);
-    if(tgt){ const base=Math.atan2(tgt.y-P.y,tgt.x-P.x);
+  if(w.lid&&gate("lid",Math.max(1.2,2.1-w.lid*0.18))){
+    const tgt=nearestInView(30);
+    if(tgt){ fired("lid"); const base=Math.atan2(tgt.y-P.y,tgt.x-P.x);
       P.muzzleT=0.07; P.muzzleA=base;
       for(let i=0;i<w.lid;i++){ const a=base+(i-(w.lid-1)/2)*0.3;
         if(projs.length<400)projs.push(makeProj({x:P.x,y:P.y,vx:Math.cos(a)*430,vy:Math.sin(a)*430,
           r:13,dmg:(16+w.lid*9)*P.dmgMul,t:1.5,icon:"🪃",pierce:99,boomerang:true,hitSet:new Set()})); } } }
+  for(const id in P.flash)if(P.flash[id]>0)P.flash[id]-=dt;
 }
 
 /* ---------- update ---------- */
@@ -723,18 +767,25 @@ function openDraft(){
     b.onclick=()=>chooseSkill(i); box.appendChild(b); });
   showScreen("draftScreen");
 }
-function chooseSkill(i){
-  const s=draftChoices[i]; if(!s||state!=="draft")return;
-  if(s.kind==="weapon")P.weapons[s.id]=(P.weapons[s.id]||0)+1;
+function applySkill(s){
+  if(s.kind==="weapon"){ P.weapons[s.id]=(P.weapons[s.id]||0)+1;
+    P.timers[s.id]=0; // new weapon fires immediately, player sees it work
+    toast(s.icon+" "+s.name+" Lv "+skillLvl(s.id)+" — auto-fires!"); }
   else { P.stats[s.id]=(P.stats[s.id]||0)+1;
-    if(s.id==="pdmg")P.dmgMul*=1.12;
-    if(s.id==="pspd")P.speed*=1.08;
-    if(s.id==="php"){P.maxHp+=25;P.hp=Math.min(P.maxHp,P.hp+40);sHeal();
+    let msg="";
+    if(s.id==="pdmg"){P.dmgMul*=1.12;msg="damage +12%";}
+    if(s.id==="pspd"){P.speed*=1.08;msg="move speed +8%";}
+    if(s.id==="php"){P.maxHp+=25;P.hp=Math.min(P.maxHp,P.hp+40);sHeal();msg="+25 max HP, healed 40";
       burst(P.x,P.y,"#69db7c",22,150);addFloat(P.x,P.y-34,"+40 HP","#69db7c",18);
       addRing(P.x,P.y,8,220,0.45,"#69db7c",4);}
-    if(s.id==="pmag")P.magnet*=1.4;
-    if(s.id==="pxp")P.xpMul*=1.15; }
-  toast(s.icon+" "+s.name+" Lv "+skillLvl(s.id)+"!");
+    if(s.id==="pmag"){P.magnet*=1.4;msg="pickup radius +40%";}
+    if(s.id==="pxp"){P.xpMul*=1.15;msg="XP gain +15%";}
+    toast(s.icon+" "+s.name+" Lv "+skillLvl(s.id)+" — "+msg+"!"); }
+  weaponBarSig=""; // force weapon bar rebuild
+}
+function chooseSkill(i){
+  const s=draftChoices[i]; if(!s||state!=="draft")return;
+  applySkill(s);
   pendingLevels--;
   if(pendingLevels>0){ openDraft(); }
   else { state="playing"; showScreen(null); }
@@ -783,7 +834,29 @@ $("reviveBtn").onclick=()=>{ if(revivesLeft<=0)return;
 /* ---------- HUD / shop ---------- */
 const hudCache={};
 function hudSet(key,apply,val){ if(hudCache[key]===val)return; hudCache[key]=val; apply(val); }
+let weaponBarSig="",weaponChips={};
+function updateWeaponBar(){ if(!P)return;
+  const owned=SKILLS.filter(s=>s.kind==="weapon"&&P.weapons[s.id]);
+  const sig=owned.map(s=>s.id+P.weapons[s.id]).join(",");
+  if(sig!==weaponBarSig){ weaponBarSig=sig; weaponChips={};
+    const bar=$("weaponbar"); bar.innerHTML="";
+    for(const s of owned){ const lv=P.weapons[s.id];
+      const chip=document.createElement("div"); chip.className="wchip";
+      chip.title=s.name+" Lv "+lv+" (auto)";
+      chip.innerHTML=`<div class="wcd"></div><div class="wic">${s.icon}</div>`+
+        `<div class="wpips">${"●".repeat(lv)}${"○".repeat(5-lv)}</div>`;
+      bar.appendChild(chip);
+      weaponChips[s.id]={chip,cd:chip.querySelector(".wcd"),lastPct:-1,lastFire:false}; } }
+  for(const s of owned){ const c=weaponChips[s.id]; if(!c)continue;
+    const cdMax=P.cdMax[s.id]||1, left=clamp(P.timers[s.id]||0,0,cdMax);
+    const pct=Math.round(left/cdMax*20)*5; // 5% steps: cheap DOM writes
+    if(pct!==c.lastPct){ c.lastPct=pct; c.cd.style.height=pct+"%"; }
+    const firing=(P.flash[s.id]||0)>0;
+    if(firing!==c.lastFire){ c.lastFire=firing;
+      c.chip.classList.toggle("fire",firing); } }
+}
 function updateHUD(){ if(!P)return;
+  updateWeaponBar();
   const xpPct=Math.round(clamp(P.xp/P.xpNeed*100,0,100));
   hudSet("xpw",v=>$("xpfill").style.width=v+"%",xpPct);
   hudSet("xpl",v=>$("xplabel").textContent=v,
@@ -862,9 +935,24 @@ function draw(){
     if(Math.random()<0.35*quality&&parts.length<420){const aa=Math.random()*7;
       const sp=partPool.pop()||{};sp.x=P.x+Math.cos(aa)*ar*0.9;sp.y=P.y+Math.sin(aa)*ar*0.9;
       sp.vx=0;sp.vy=-46;sp.t=0.5;sp.color="#69db7c";sp.r=2.6;sp.line=null;parts.push(sp);} }
-  for(const b of booms){ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,7);
-    ctx.fillStyle=b.frost?"#a5d8ff33":"#ffa94d33";ctx.fill();
-    ctx.strokeStyle=b.frost?"#a5d8ff":"#ffa94d";ctx.stroke();}
+  for(const b of booms){
+    if(b.bomb){ const pr=1-clamp(b.t/(b.totalT||0.55),0,1);
+      // target zone + countdown ring shrinking onto it
+      ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,7);
+      ctx.fillStyle="#ff6b6b2e";ctx.fill();
+      ctx.strokeStyle="#ff6b6b";ctx.lineWidth=2.5;ctx.stroke();
+      ctx.beginPath();ctx.arc(b.x,b.y,Math.max(4,b.r*(1-pr)+6),0,7);
+      ctx.strokeStyle="#ffd43b";ctx.lineWidth=4;ctx.stroke();
+      // bomb arcs from player to target, growing as it falls
+      const bx=b.sx+(b.x-b.sx)*pr, by=b.sy+(b.y-b.sy)*pr-Math.sin(pr*Math.PI)*95;
+      ctx.beginPath();ctx.ellipse(b.x,b.y+6,16*pr+4,6*pr+2,0,0,7);
+      ctx.fillStyle="#0008";ctx.fill();
+      drawIcon("💣",bx,by,26+pr*22);
+      if(pr>0.75){ctx.beginPath();ctx.arc(b.x,b.y,b.r*(0.3+pr*0.4),0,7);
+        ctx.strokeStyle="#ffffffaa";ctx.lineWidth=2;ctx.stroke();}
+    } else { ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,7);
+      ctx.fillStyle="#a5d8ff33";ctx.fill();
+      ctx.strokeStyle="#a5d8ff";ctx.stroke(); } }
   for(const g of gems){ if(!onScreen(g.x,g.y))continue;
     drawIcon(g.val>=5?"💎":"🔹",g.x,g.y+Math.sin(g.t*6)*2,g.val>=5?22:17);}
   for(const e of enemies){ if(!onScreen(e.x,e.y,90))continue;
@@ -1061,6 +1149,21 @@ window.__game={
   choose(i){chooseSkill(i);},
   hurt(n){P.invuln=0;hurtPlayer(n,P.x+10,P.y);},
   skillLvl:id=>skillLvl(id),
+  get totalDamage(){return totalDamage;},
+  get booms(){return booms.map(b=>({x:b.x,y:b.y,bomb:!!b.bomb,frost:!!b.frost}));},
+  get weapons(){return P?{...P.weapons}:{};},
+  get stats(){return P?{dmgMul:P.dmgMul,speed:P.speed,maxHp:P.maxHp,hp:P.hp,
+    magnet:P.magnet,xpMul:P.xpMul}:null;},
+  get toastText(){return $("toast").textContent;},
+  get weaponBar(){return $("weaponbar").children.length;},
+  grant(id,lv){ const s=SKILLS.find(x=>x.id===id); if(!s)return 0;
+    while(skillLvl(id)<(lv||1))applySkill(s);
+    updateHUD(); return skillLvl(id); },
+  spawnAt(type,x,y,hp){ const e=spawnEnemy(type||"chaser");
+    if(e){e.x=x;e.y=y;if(hp){e.hp=hp;e.maxHp=hp;}} return !!e; },
+  clearEnemies(){enemies=[];spawnQueue.length=0;},
+  setHp(n){if(P)P.hp=n;}, setXpNeed(n){if(P){P.xpNeed=n;P.xp=0;}},
+  removeWeapon(id){if(P)delete P.weapons[id]; weaponBarSig=''; updateHUD();},
 };
 </script>
 </body>

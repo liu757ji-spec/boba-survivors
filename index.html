@@ -787,10 +787,10 @@ function spawnEnemy(type,elite,isBoss,atX,atY,mini){
   const e={type,icon:isBoss?"👑":t.icon,
     x:atX!==undefined?atX:P.x+Math.cos(ang)*d,
     y:atY!==undefined?atY:P.y+Math.sin(ang)*d,
-    hp:t.hp*hpScale()*(elite?(3.6+Math.min(4.4,time/45)):1)*(isBoss?115:1)*(mini?7:1),
-    speed:t.speed*rnd(0.85,1.15)*spdScale()*(elite?0.85:1)*(isBoss?1.5:1),
+    hp:t.hp*hpScale()*(elite?(3.6+Math.min(4.4,time/45)):1)*(isBoss?265:1)*(mini?7:1),
+    speed:t.speed*rnd(0.85,1.15)*spdScale()*(elite?0.85:1)*(isBoss?2.2:1),
     r:t.r*(elite?1.9:1)*(isBoss?2.6:1)*(mini?1.45:1),
-    dmg:Math.round(t.dmg*dmgScale()*(elite?1.65:1)*(isBoss?1.7:1)),
+    dmg:Math.round(t.dmg*dmgScale()*(elite?1.65:1)*(isBoss?3.0:1)),
     xp:isBoss?60:t.xp*(elite?8:1)*(mini?4:1),elite:!!elite,boss:!!isBoss,mini:!!mini,affix:affix?affix.id:null,
     armor:affix&&affix.id==="armored"?0.55:1,
     flash:0,slow:0,slowT:0,stunT:0,atkCd:0,shootT:rnd(1.5,2.5),orbitCd:0,wob:Math.random()*9,
@@ -818,7 +818,7 @@ function director(dt){
   const wave=time<35?1:(cyc<8?1.7:(cyc>=32?0.45:1));
   let rate=(time<90?0.7+time*0.014:1.96+(time-90)*0.0095+Math.max(0,time-180)**2*0.00012)*wave; // flatter mid-run density
   if(endless)rate=Math.min(7,(2.2+endlessMin()*0.4)*wave);
-  else if(bossSpawned)rate*=0.25; // boss fight: adds trickle, focus on the King
+  else if(bossSpawned)rate*=0.48; // boss fight: adds trickle, focus on the King
   if(spawnT<=0){ spawnT=1/Math.max(0.2,rate);
     if(spawnQueue.length<60)spawnQueue.push(pickType()); }
   let release=Math.min(spawnQueue.length,3);
@@ -1086,16 +1086,16 @@ function update(dt){
     if(e.stunT>0)e.stunT-=dt;
     if(e.affix==="regen"&&e.hp<e.maxHp)e.hp=Math.min(e.maxHp,e.hp+e.maxHp*0.012*dt);
     if(e.boss){ const frac=e.hp/e.maxHp;
-      if(!e.phase66&&frac<0.66){e.phase66=true;bossSummon(6,1);}
-      if(!e.phase33&&frac<0.33){e.phase33=true;e.speed=e.baseSpeed*1.55;
-        showBanner("👑 SOUR KING ENRAGED!","#ff6b6b");bossSummon(8,2);}
+      if(!e.phase66&&frac<0.66){e.phase66=true;bossSummon(12,3);}
+      if(!e.phase33&&frac<0.33){e.phase33=true;e.speed=e.baseSpeed*1.7;
+        showBanner("👑 SOUR KING ENRAGED!","#ff6b6b");bossSummon(16,5);}
       e.spitT-=dt;
-      if(e.spitT<=0){ e.spitT=e.phase33?4.5:6;
-        for(let i=0;i<12;i++){const a=i/12*Math.PI*2+time;
-          eprojs.push(makeProj({x:e.x,y:e.y,vx:Math.cos(a)*185,vy:Math.sin(a)*185,
-            r:9,dmg:Math.round(10*dmgScale()),t:3.2}));} sZap(); } }
+      if(e.spitT<=0){ e.spitT=e.phase33?2.9:3.65;
+        for(let i=0;i<18;i++){const a=i/18*Math.PI*2+time;
+          eprojs.push(makeProj({x:e.x,y:e.y,vx:Math.cos(a)*220,vy:Math.sin(a)*220,
+            r:9,dmg:Math.round(18*dmgScale()),t:3.2}));} sZap(); } }
     const a=Math.atan2(P.y-e.y,P.x-e.x);let sp=e.stunT>0?0:e.speed*(1-e.slow);
-    if(e.boss&&dist2(e.x,e.y,P.x,P.y)>430*430)sp*=1.9; // King does not get kited off-screen
+    if(e.boss&&dist2(e.x,e.y,P.x,P.y)>300*300)sp*=2.3; // King does not get kited off-screen
     const d=Math.hypot(P.x-e.x,P.y-e.y);
     if(e.type==="spitter"&&d<290&&d>190){ /* hold range */ }
     else {e.x+=Math.cos(a)*sp*dt; e.y+=Math.sin(a)*sp*dt;}
@@ -1291,11 +1291,11 @@ function openChest(c){
     toast(st.icon+" Evolution catalyst! "+EVOLUTIONS[id].icon+" "+EVOLUTIONS[id].name+"!"); }
   else if(roll<0.55){ const amt=Math.round(rnd(40,90)*mul*P.coinMul*rewardMul());
     runCoins+=amt; toast(st.icon+" "+st.label+": +"+amt+" 🪙!"); }
-  else if(roll<0.78){ const heal=Math.round(P.maxHp*(rarity==="common"?0.4:0.75));
+  else if(roll<0.78&&P.hp<P.maxHp*0.95){ const heal=Math.round(P.maxHp*(rarity==="common"?0.4:0.75));
     P.hp=Math.min(P.maxHp,P.hp+heal); sHeal();
     addFloat(P.x,P.y-34,"+"+heal+" HP","#69db7c",20);
     toast(st.icon+" "+st.label+": healed "+heal+" HP!"); }
-  else { const o=OVERLEVEL[Math.floor(Math.random()*OVERLEVEL.length)];
+  else { const o=OVERLEVEL // incl. heal roll at full HP: never a no-op chest[Math.floor(Math.random()*OVERLEVEL.length)];
     applySkill({id:o.id,kind:"over",icon:o.icon,name:o.name,desc:o.desc});
     if(rarity==="epic"){ const amt=Math.round(rnd(80,150)*P.coinMul*rewardMul());
       runCoins+=amt; toast(st.icon+" EPIC: free ∞ "+o.name+" + "+amt+" 🪙!"); }

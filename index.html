@@ -375,12 +375,12 @@ function floatCap(){ return quality>0.8?40:quality>0.45?24:12; }
 
 /* ---------- save / meta ---------- */
 const META_DEFS=[
- {id:"dmg",icon:"⚔️",name:"Power Pearls",desc:"+8% damage",base:40},
- {id:"hp",icon:"❤️",name:"Thick Cup",desc:"+20 max HP",base:40},
- {id:"spd",icon:"👟",name:"Swift Straw",desc:"+4% move speed",base:35},
- {id:"mag",icon:"🧲",name:"Gem Magnet",desc:"+25% pickup radius",base:35},
- {id:"xp",icon:"💎",name:"Sweet Study",desc:"+10% XP gain",base:50},
- {id:"rev",icon:"🌟",name:"Second Sip",desc:"+1 revive per run",base:150},
+ {id:"dmg",icon:"⚔️",name:"Power Pearls",desc:"+14% damage",base:40},
+ {id:"hp",icon:"❤️",name:"Thick Cup",desc:"+35 max HP",base:40},
+ {id:"spd",icon:"👟",name:"Swift Straw",desc:"+5% move speed",base:35},
+ {id:"mag",icon:"🧲",name:"Gem Magnet",desc:"+30% pickup radius",base:35},
+ {id:"xp",icon:"💎",name:"Sweet Study",desc:"+16% XP gain",base:50},
+ {id:"rev",icon:"🌟",name:"Second Sip",desc:"+1 revive per run",base:100},
 ];
 function freshSave(){return{coins:0,meta:{},asc:{},bestTime:0,bestKills:0,bestEndless:0,wins:0,questDate:"",questKills:0,questDone:false,muted:false,
   ach:{},life:{kills:0,runs:0,evos:0,chests:0,gems:0,elites:0,coinsEarned:0,bestCombo:0,noDmgBest:0,levelBest:0},
@@ -389,13 +389,13 @@ function freshSave(){return{coins:0,meta:{},asc:{},bestTime:0,bestKills:0,bestEn
   collection:{weapons:{},evos:{}}};}
 /* ASCENSION: 2nd-tier meta, unlocked after first win — long-term coin sink */
 const ASC_DEFS=[
- {id:"admg",icon:"🔱",name:"Ascendant Pearls",desc:"+15% damage",base:600},
- {id:"arev",icon:"🪽",name:"Phoenix Sip",desc:"+1 revive per run",base:900},
- {id:"areroll",icon:"🎲",name:"Lucky Straw",desc:"+1 free reroll per run",base:500},
- {id:"acoin",icon:"👑",name:"Golden Shop",desc:"+15% coins earned",base:500},
+ {id:"admg",icon:"🔱",name:"Ascendant Pearls",desc:"+20% damage",base:500},
+ {id:"arev",icon:"🪽",name:"Phoenix Sip",desc:"+1 revive per run",base:750},
+ {id:"areroll",icon:"🎲",name:"Lucky Straw",desc:"+1 free reroll per run",base:400},
+ {id:"acoin",icon:"👑",name:"Golden Shop",desc:"+15% coins earned",base:400},
 ];
 function ascLvl(id){return (SAVE.asc||{})[id]||0;}
-function ascCost(d){return Math.round(d.base*Math.pow(2.2,ascLvl(d.id)));}
+function ascCost(d){return Math.round(d.base*Math.pow(2.0,ascLvl(d.id)));}
 let SAVE=freshSave();
 function loadSaveRaw(r){ try{ if(!r)return false; const raw=JSON.parse(r),f=freshSave();
   SAVE=Object.assign(f,raw);
@@ -408,7 +408,7 @@ function save(){ const raw=JSON.stringify(SAVE);
   try{localStorage.setItem("boba-survivors-save",raw);}catch(e){}
   if(CG.ready&&CG.sdk&&CG.sdk.data){try{CG.sdk.data.setItem("boba-survivors-save",raw);}catch(e){}} }
 function metaLvl(id){return SAVE.meta[id]||0;}
-function metaCost(d){return Math.round(d.base*Math.pow(1.85,metaLvl(d.id)));}
+function metaCost(d){return Math.round(d.base*Math.pow(1.65,metaLvl(d.id)));}
 function todayStr(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
 function checkQuestDay(){ if(SAVE.questDate!==todayStr()){SAVE.questDate=todayStr();SAVE.questKills=0;SAVE.questDone=false;save();} }
 checkQuestDay();
@@ -739,13 +739,13 @@ function dmgScale(){ const base=time<=90?1+time/300:time<=180?1.3+(time-90)/520:
   return base*Math.pow(1.18,endlessMin()); } // gentler 90-180 ramp, back to original by boss 4:00; endless +18%/min
 function spdScale(){ return Math.min(1.2,1+time/1200)*curStage().spdMul; }
 function newPlayer(){ const hero=curHero(),stage=curStage();
-  const maxHp=Math.round((120+20*metaLvl("hp"))*(hero.id==="matcha"?1.15:1));
+  const maxHp=Math.round((120+35*metaLvl("hp"))*(hero.id==="matcha"?1.15:1));
   const pl={x:0,y:0,r:24,face:hero.icon,hero:hero.id,
   maxHp,hp:maxHp,
-  speed:215*(1+0.04*metaLvl("spd"))*(hero.id==="berry"?1.08:1),
-  magnet:140*(1+0.25*metaLvl("mag")),
-  dmgMul:(1+0.08*metaLvl("dmg")+0.15*ascLvl("admg"))*(hero.id==="storm"?1.10:1),
-  xpMul:1+0.10*metaLvl("xp"),
+  speed:215*(1+0.05*metaLvl("spd"))*(hero.id==="berry"?1.08:1),
+  magnet:140*(1+0.30*metaLvl("mag")),
+  dmgMul:(1+0.14*metaLvl("dmg")+0.20*ascLvl("admg"))*(hero.id==="storm"?1.10:1),
+  xpMul:1+0.16*metaLvl("xp"),
   coinMul:(1+0.15*ascLvl("acoin"))*stage.coinMul,over:{},
   level:1,xp:0,xpNeed:7,invuln:0,kx:0,ky:0,orbitA:0,
   weapons:{},evolved:{},stats:{},timers:{},cdMax:{},flash:{}};
@@ -873,7 +873,7 @@ function killEnemy(e){
   e.dead=true; kills++; combo++; comboT=3;
   SAVE.life.kills++; SAVE.life.bestCombo=Math.max(SAVE.life.bestCombo,combo);
   qProg("qkills",1); qProg("qcombo",combo,true);
-  runCoins+=(e.mini?120:e.elite?20:e.boss?250:(Math.random()<0.18?1:0))*P.coinMul*rewardMul();
+  runCoins+=(e.mini?120:e.elite?30:e.boss?250:(Math.random()<0.22?1:0))*P.coinMul*rewardMul();
   burst(e.x,e.y,e.elite?"#ffd43b":"#ff8787",e.elite||e.boss?60:18,e.elite||e.boss?300:190);
   sKill(e.elite||e.boss);
   if(e.elite||e.boss){ addRing(e.x,e.y,10,420,0.55,"#ffd43b",6);
@@ -1351,7 +1351,7 @@ function goMenu(){ endDrag(); bgmStop(); cgGameplayStop(); state="menu";
   renderShops(); showScreen("menuScreen"); }
 /* ---------- run end ---------- */
 function runEarned(won){
-  return Math.floor(runCoins)+Math.floor(kills/5)+Math.floor(time/8)+(won?150:0)
+  return Math.floor(runCoins)+Math.floor(kills/4)+Math.floor(time/7)+(won?150:0)
     +(endless?Math.floor(endlessT/60)*50:0); }
 function bankRun(won){
   if(runOver)return; runOver=true; winPending=false;

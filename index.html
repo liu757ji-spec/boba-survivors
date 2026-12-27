@@ -241,6 +241,51 @@
 "use strict";
 const $=id=>document.getElementById(id);
 const cv=$("cv"); let ctx=null; try{ctx=cv.getContext("2d");}catch(e){}
+/* ---------- CrazyGames SDK (pre-integrated, inert elsewhere) ----------
+   Loads ONLY on a CrazyGames hostname or ?sdk=crazygames, so GitHub
+   Pages / Poki builds make zero external requests and behave as before.
+   API per docs.crazygames.com SDK v3: SDK.init(), game.loadingStart/
+   loadingStop/gameplayStart/gameplayStop/happytime, ad.requestAd(
+   "rewarded"|"midgame",{adStarted,adFinished,adError}), data.getItem/
+   setItem (localStorage-shaped). Every call is try/catch-guarded. */
+const CG={enabled:false,ready:false,sdk:null,playing:false,lastMidgame:0,loadingDone:false,
+  wanted:(()=>{try{const h=location.hostname||"";
+    return /(^|\.)crazygames\./.test(h)||h.includes("crazygames")||
+      new URLSearchParams(location.search).get("sdk")==="crazygames";}catch(e){return false;}})()};
+function cgCall(fn){ if(!CG.ready||!CG.sdk)return; try{fn(CG.sdk);}catch(e){} }
+function cgGameplayStart(){ if(CG.playing)return; CG.playing=true;
+  cgCall(sdk=>sdk.game&&sdk.game.gameplayStart&&sdk.game.gameplayStart()); }
+function cgGameplayStop(){ if(!CG.playing)return; CG.playing=false;
+  cgCall(sdk=>sdk.game&&sdk.game.gameplayStop&&sdk.game.gameplayStop()); }
+function cgHappy(){ cgCall(sdk=>sdk.game&&sdk.game.happytime&&sdk.game.happytime()); }
+function cgInit(){
+  if(!CG.wanted)return;
+  const boot=()=>{ try{
+    const sdk=window.CrazyGames&&window.CrazyGames.SDK;
+    if(!sdk||typeof sdk.init!=="function")return;
+    CG.sdk=sdk; CG.enabled=true;
+    try{sdk.game&&sdk.game.loadingStart&&sdk.game.loadingStart();}catch(e){}
+    Promise.resolve(sdk.init()).then(()=>{
+      try{ if(sdk.environment==="disabled"){CG.enabled=false;CG.sdk=null;return;} }catch(e){}
+      CG.ready=true;
+      cgDataSyncIn();
+      if(!CG.loadingDone){CG.loadingDone=true;
+        cgCall(s=>s.game&&s.game.loadingStop&&s.game.loadingStop());}
+    }).catch(()=>{CG.enabled=false;CG.sdk=null;CG.ready=false;});
+  }catch(e){CG.enabled=false;CG.sdk=null;} };
+  if(window.CrazyGames&&window.CrazyGames.SDK){boot();return;} // platform/mock injected
+  try{ const sc=document.createElement("script");
+    sc.src="https://sdk.crazygames.com/crazygames-sdk-v3.js";
+    sc.onload=boot; sc.onerror=()=>{CG.enabled=false;};
+    document.head.appendChild(sc); }catch(e){}
+}
+function cgDataSyncIn(){ // cloud save wins if present; else push local up
+  if(!CG.ready||!CG.sdk||!CG.sdk.data)return;
+  try{ const r=CG.sdk.data.getItem("boba-survivors-save");
+    if(r){ loadSaveRaw(r); checkQuestDay(); renderShops(); }
+    else CG.sdk.data.setItem("boba-survivors-save",JSON.stringify(SAVE));
+  }catch(e){}
+}
 /* Full-viewport canvas + following camera (Survivor.io style).
    World units are game px; K = world->screen scale so the hero is
    ~23 screen px radius on a 390px-wide phone. */
@@ -352,12 +397,16 @@ const ASC_DEFS=[
 function ascLvl(id){return (SAVE.asc||{})[id]||0;}
 function ascCost(d){return Math.round(d.base*Math.pow(2.2,ascLvl(d.id)));}
 let SAVE=freshSave();
-try{const r=localStorage.getItem("boba-survivors-save"); if(r){const raw=JSON.parse(r),f=freshSave();
+function loadSaveRaw(r){ try{ if(!r)return false; const raw=JSON.parse(r),f=freshSave();
   SAVE=Object.assign(f,raw);
   for(const k of["life","daily","quests","collection"])SAVE[k]=Object.assign(f[k],raw[k]||{});
   SAVE.collection.weapons=(raw.collection||{}).weapons||{};SAVE.collection.evos=(raw.collection||{}).evos||{};
-  SAVE.quests.prog=(raw.quests||{}).prog||{};SAVE.quests.done=(raw.quests||{}).done||{};}}catch(e){}
-function save(){try{localStorage.setItem("boba-survivors-save",JSON.stringify(SAVE));}catch(e){}}
+  SAVE.quests.prog=(raw.quests||{}).prog||{};SAVE.quests.done=(raw.quests||{}).done||{};
+  return true; }catch(e){return false;} }
+try{loadSaveRaw(localStorage.getItem("boba-survivors-save"));}catch(e){}
+function save(){ const raw=JSON.stringify(SAVE);
+  try{localStorage.setItem("boba-survivors-save",raw);}catch(e){}
+  if(CG.ready&&CG.sdk&&CG.sdk.data){try{CG.sdk.data.setItem("boba-survivors-save",raw);}catch(e){}} }
 function metaLvl(id){return SAVE.meta[id]||0;}
 function metaCost(d){return Math.round(d.base*Math.pow(1.85,metaLvl(d.id)));}
 function todayStr(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();}
@@ -719,7 +768,7 @@ function startGame(){
   $("bossbar").style.display="none";
   revivesLeft=1+metaLvl("rev")+ascLvl("arev");
   rings=[];flashA=0;darkA=0;heartT=0;bannerCombo=0;
-  state="playing"; showScreen(null); updateHUD(); bgmStart();
+  state="playing"; showScreen(null); updateHUD(); bgmStart(); cgGameplayStart();
   toast(curStage().icon+" "+curStage().name+" — survive! Boss at 4:00");
 }
 function showScreen(id){ ["menuScreen","draftScreen","pauseScreen","overScreen","adScreen"].forEach(s=>
@@ -1178,7 +1227,7 @@ function applySkill(s){
   if(s.kind==="evo"){ P.evolved[s.id]=true; P.timers[s.id]=0;
     SAVE.collection.evos[s.id]=true; SAVE.life.evos++; qProg("qevo",1); save();
     checkAchievements();
-    showBanner(s.icon+" "+s.name.toUpperCase()+"!","#ffd43b");
+    cgHappy(); showBanner(s.icon+" "+s.name.toUpperCase()+"!","#ffd43b");
     confetti(P.x,P.y,90); screenFlash("#ffd43b",0.3); sLevel();
     toast(s.icon+" "+s.name+" — EVOLVED!"); }
   else if(s.kind==="over"){ const st=(P.over[s.id]||0); P.over[s.id]=st+1;
@@ -1252,14 +1301,29 @@ function openChest(c){
     else toast(st.icon+" "+st.label+": free ∞ "+o.name+"!"); }
   checkAchievements(); updateHUD();
 }
-/* ---------- rewarded ads (opt-in only, never forced) ----------
-   TODO CrazyGames SDK: replace fake overlay with
-   CrazyGames.SDK.ad.requestAd("rewarded",{adFinished:grant,adError:deny})
-   and mute audio during ad. Until then: 3s placeholder, then grant. */
+/* ---------- ads (opt-in rewarded; midgame only at settlement->menu) ----------
+   CrazyGames SDK when present; otherwise the 3s placeholder (grant).
+   Audio muted during any SDK ad; reward granted ONLY on adFinished. */
 let adMs=3000,adBusy=false;
+function adMute(on){ try{ if(master)master.gain.value=on?0:(SAVE.muted?0:0.9); }catch(e){} }
+function adRestoreScreen(){ if(state==="playing"){ showScreen(null); bgmStart(); }
+  else if(state==="draft"){ showScreen("draftScreen"); renderDraft(); }
+  else if(state==="over"||state==="win")showScreen("overScreen"); }
 function showRewardedAd(kind,grant){
   if(adBusy)return; adBusy=true; bgmStop();
-  const prevScreen=state;
+  if(CG.ready&&CG.sdk&&CG.sdk.ad&&CG.sdk.ad.requestAd){
+    const wasPlaying=CG.playing; cgGameplayStop(); let settled=false;
+    const done=ok=>{ if(settled)return; settled=true; adBusy=false; adMute(false);
+      if(ok){ toast("📺 Ad reward granted: "+kind); grant(); }
+      else toast("📺 Ad unavailable — no reward");
+      adRestoreScreen();
+      if(wasPlaying&&(state==="playing"||state==="draft"))cgGameplayStart(); };
+    try{ CG.sdk.ad.requestAd("rewarded",{
+      adStarted:()=>{adMute(true);bgmStop();},
+      adFinished:()=>done(true), adError:()=>done(false)}); }
+    catch(e){ done(false); }
+    return;
+  }
   showScreen("adScreen");
   let left=Math.ceil(adMs/1000);
   $("adCount").textContent=left;
@@ -1267,11 +1331,23 @@ function showRewardedAd(kind,grant){
   setTimeout(()=>{ clearInterval(iv); adBusy=false;
     toast("📺 Ad reward granted: "+kind);
     grant();
-    if(state==="playing"){ showScreen(null); bgmStart(); }
-    else if(state==="draft")renderDraft();
-    else if(state==="over"||state==="win")showScreen("overScreen");
+    adRestoreScreen();
   },adMs);
 }
+/* Midgame: settlement -> menu only, max 1 per 3 min, SDK only, never in play. */
+function maybeMidgameAd(then){
+  const now=Date.now();
+  if(!CG.ready||!CG.sdk||!CG.sdk.ad||!CG.sdk.ad.requestAd||
+     state==="playing"||state==="draft"||now-CG.lastMidgame<180000){ then(); return; }
+  CG.lastMidgame=now; bgmStop(); cgGameplayStop(); let settled=false;
+  const done=()=>{ if(settled)return; settled=true; adMute(false); then(); };
+  try{ CG.sdk.ad.requestAd("midgame",{
+    adStarted:()=>{adMute(true);bgmStop();},
+    adFinished:done, adError:done}); }
+  catch(e){ done(); }
+}
+function goMenu(){ endDrag(); bgmStop(); cgGameplayStop(); state="menu";
+  renderShops(); showScreen("menuScreen"); }
 /* ---------- run end ---------- */
 function runEarned(won){
   return Math.floor(runCoins)+Math.floor(kills/5)+Math.floor(time/8)+(won?150:0)
@@ -1319,11 +1395,11 @@ function bankRun(won){
   $("reviveBtn").textContent=`📺 Revive at 50% HP (ad) · ${revivesLeft} left`;
   renderShops(); showScreen("overScreen");
 }
-function gameOver(){ const wasEndless=endless; state="over"; bgmStop(); sBoom(); sStinger(true);
+function gameOver(){ const wasEndless=endless; state="over"; bgmStop(); cgGameplayStop(); sBoom(); sStinger(true);
   shake=14; screenFlash("#ff2222",0.35); darkA=0.4;
   burst(P.x,P.y,"#ff8787",60,300); bankRun(wasEndless);
   if(wasEndless)$("overTitle").textContent="♾️ Endless run ended — legend!"; }
-function winGame(){ state="win"; winPending=true; bgmStop(); $("bossbar").style.display="none";
+function winGame(){ state="win"; winPending=true; bgmStop(); cgGameplayStop(); cgHappy(); $("bossbar").style.display="none";
   confetti(P.x,P.y,120); addRing(P.x,P.y,10,520,0.8,"#ffd43b",7);
   screenFlash("#ffd43b",0.3); showBanner("🏆 VICTORY!"); sLevel();
   $("overTitle").textContent="🏆 The Sour King is defeated!";
@@ -1342,7 +1418,7 @@ function startEndless(){ if(!winPending)return; winPending=false;
   eprojs=[]; state="playing"; showScreen(null);
   showBanner("♾️ ENDLESS MODE!","#b197fc");
   toast("♾️ Survive! +18% enemy power/min, rewards grow too");
-  confetti(P.x,P.y,80); sLevel(); bgmStart(); updateHUD(); }
+  confetti(P.x,P.y,80); sLevel(); bgmStart(); cgGameplayStart(); updateHUD(); }
 $("endlessBtn").onclick=()=>startEndless();
 $("claimBtn").onclick=()=>{ if(!winPending)return; state="win"; bankRun(true); };
 $("reviveBtn").onclick=()=>{ if(revivesLeft<=0)return;
@@ -1354,7 +1430,7 @@ $("reviveBtn").onclick=()=>{ if(revivesLeft<=0)return;
   for(const e of enemies){const a=Math.atan2(e.y-P.y,e.x-P.x);e.x+=Math.cos(a)*170;e.y+=Math.sin(a)*170;}
   eprojs=[]; state="playing"; showScreen(null); toast("🌟 Back in the fight!");
   sHeal(); confetti(P.x,P.y,50); addRing(P.x,P.y,10,420,0.6,"#69db7c",6);
-  bgmStart(); updateHUD(); }); };
+  bgmStart(); cgGameplayStart(); updateHUD(); }); };
 $("doubleBtn").onclick=()=>{ if(coinsDoubled||lastEarned<=0)return;
   showRewardedAd("double coins",()=>{ coinsDoubled=true;
     SAVE.coins+=lastEarned; save(); renderShops();
@@ -1732,7 +1808,7 @@ function endDrag(e){ if(e&&joy&&e.pointerId!==undefined&&e.pointerId!==joy.id)re
 cv.addEventListener("pointerup",endDrag);
 cv.addEventListener("pointercancel",endDrag);
 cv.addEventListener("contextmenu",e=>e.preventDefault());
-function pauseGame(){ if(state!=="playing")return; state="paused"; bgmStop();
+function pauseGame(){ if(state!=="playing")return; state="paused"; bgmStop(); cgGameplayStop();
   const wIcons=SKILLS.filter(sk=>sk.kind==="weapon"&&P.weapons[sk.id])
     .map(sk=>((P.evolved||{})[sk.id]?EVOLUTIONS[sk.id].icon:sk.icon)+"Lv"+P.weapons[sk.id]).join(" ");
   const stIcons=SKILLS.filter(sk=>sk.kind==="stat"&&P.stats[sk.id])
@@ -1744,7 +1820,7 @@ function pauseGame(){ if(state!=="playing")return; state="paused"; bgmStop();
     `⚔️ ${wIcons||"—"}<br>📊 ${stIcons||"—"}${ovIcons?"<br>∞ "+ovIcons:""}<br>`+
     `🎲 Rerolls used ${rerollCount} · 🚫 Banishes left ${banishesLeft}`;
   showScreen("pauseScreen"); }
-function resumeGame(){ if(state!=="paused")return; state="playing"; showScreen(null); bgmStart(); }
+function resumeGame(){ if(state!=="paused")return; state="playing"; showScreen(null); bgmStart(); cgGameplayStart(); }
 $("pauseBtn").onclick=()=>state==="playing"?pauseGame():resumeGame();
 $("resumeBtn").onclick=resumeGame;
 $("muteBtn").onclick=()=>{SAVE.muted=!SAVE.muted;save();
@@ -1754,8 +1830,8 @@ $("achBtn").onclick=()=>togglePanel("achPanel");
 $("collBtn").onclick=()=>togglePanel("collPanel");
 $("dailyBtn").onclick=()=>togglePanel("dailyPanel");
 $("againBtn").onclick=()=>{warmAudio();warmSprites();startGame();};
-$("menuBtn").onclick=()=>{endDrag();bgmStop();state="menu";renderShops();showScreen("menuScreen");};
-$("quitBtn").onclick=()=>{endDrag();bgmStop();state="menu";renderShops();showScreen("menuScreen");};
+$("menuBtn").onclick=()=>maybeMidgameAd(goMenu);
+$("quitBtn").onclick=()=>goMenu();
 document.addEventListener("visibilitychange",()=>{if(document.hidden){endDrag();pauseGame();}});
 
 /* ---------- loop ---------- */
@@ -1767,7 +1843,7 @@ function frame(now){ const raw=(now-lastT)/1000; lastT=now;
   if(state==="playing")update(dt); else updateFx(dt);
   draw();
   if(typeof requestAnimationFrame!=="undefined")requestAnimationFrame(frame); }
-resize(); warmSprites(); renderShops(); P=newPlayer(); cam.x=P.x; cam.y=P.y; updateHUD();
+resize(); warmSprites(); renderShops(); P=newPlayer(); cam.x=P.x; cam.y=P.y; updateHUD(); cgInit();
 if(typeof requestAnimationFrame!=="undefined")requestAnimationFrame(frame);
 
 /* ---------- test hooks ---------- */
@@ -1881,6 +1957,10 @@ window.__game={
   get chestsList(){return chests.map(c=>({x:c.x,y:c.y,rarity:c.rarity}));},
   get heartsList(){return hearts.map(h=>({x:h.x,y:h.y,val:h.val}));},
   menuText(id){return $(id).textContent;},
+  get cg(){return {wanted:CG.wanted,enabled:CG.enabled,ready:CG.ready,
+    playing:CG.playing,lastMidgame:CG.lastMidgame};},
+  cgSetLastMidgame(t){CG.lastMidgame=t;}, maybeMidgameAd, showRewardedAd,
+  get adBusy(){return adBusy;}, get coins(){return SAVE.coins;}, saveNow:save,
 };
 </script>
 </body>
